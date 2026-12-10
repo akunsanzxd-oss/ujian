@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function guru() { return request.auth != null && request.auth.token.email == 'GANTI_DENGAN_EMAIL_GURU@gmail.com'; }
+    function guru() { return request.auth != null && request.auth.token.email == 'akunttksanz@gmail.com'; }
     match /settings/{d}  { allow read: if true; allow write: if guru(); }
     match /questions/{d} { allow read: if true; allow write: if guru(); }
     match /results/{id}  {
