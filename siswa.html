@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><title>SMAN1BABAKN MADANG – Ujian</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f3f6fb;--card:#fff;--tx:#1b2433;--mut:#66728a;--pri:#1f5fd6;--pri2:#e6eefc;--bd:#dbe2ee;--bad:#c4332d}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1624;--card:#182236;--tx:#e8edf6;--mut:#93a0b8;--pri:#5b92f5;--pri2:#1f2f50;--bd:#2a3856;--bad:#f27a74}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,sans-serif}
+header{background:var(--pri);color:#fff;padding:12px 16px;font-weight:700;font-size:17px}
+main{max-width:800px;margin:0 auto;padding:14px}.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:12px}
+h2{margin:0 0 10px;font-size:18px}h3{margin:0 0 8px;font-size:15px}label{display:block;font-size:13px;color:var(--mut);margin:10px 0 3px}
+input{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+button{font:inherit;padding:9px 14px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);cursor:pointer}button.p{background:var(--pri);color:#fff;border-color:var(--pri)}button:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sp{justify-content:space-between}.mut{color:var(--mut);font-size:13px}.vc{color:var(--bad)}
+.bar{position:sticky;top:0;z-index:5;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:600}.tm{color:var(--pri)}
+.opt{display:block;width:100%;text-align:left;margin:6px 0;padding:11px 12px}.opt.on{background:var(--pri2);border-color:var(--pri);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:6px}.grid button{padding:8px 0}.grid .done{background:var(--pri2);border-color:var(--pri)}.grid .flag{background:#ffe9b3;color:#533}.grid .cur{outline:2px solid var(--pri)}
+.ov{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}.ov .card{max-width:420px;width:100%}
+</style></head><body>
+<header>SMAN1BABAKN MADANG – Ujian Online</header><main id="app"></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ====== TEMPEL firebaseConfig ANDA DI SINI (sama persis dengan di guru.html) ====== */
+const firebaseConfig={apiKey:"ISI",authDomain:"ISI",projectId:"ISI",appId:"ISI"};
+/* ================================================================================ */
+if(firebaseConfig.apiKey==="ISI"){document.getElementById('app').innerHTML='<div class="card vc"><b>firebaseConfig belum diisi.</b><br>Buka file ini di Notepad, ganti blok firebaseConfig dengan milik proyek Firebase Anda, simpan, lalu unggah ulang.</div>';throw new Error('firebaseConfig belum diisi')}
+addEventListener('unhandledrejection',e=>{const d=document.createElement('div');d.className='card vc';d.textContent='Error: '+((e.reason&&(e.reason.code||e.reason.message))||e.reason);document.getElementById('app').prepend(d)});
+firebase.initializeApp(firebaseConfig);const db=firebase.firestore(),auth=firebase.auth();
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let set={duration:60,token:'',maxViol:3,active:false,shuffle:true},Q=[],ses=null,timer=null,uid=null,chain=Promise.resolve();
+const W=f=>{chain=chain.then(f).catch(e=>console.error(e))};
+const ls={g(){try{return JSON.parse(localStorage.getItem('ses'))}catch(e){return null}},s(v){try{localStorage.setItem('ses',JSON.stringify(v))}catch(e){}},d(){try{localStorage.removeItem('ses')}catch(e){}}};
+function modal(html,btns){const o=document.createElement('div');o.className='ov';o.innerHTML='<div class="card"><div>'+html+'</div><div class="row" style="margin-top:12px"></div></div>';
+ btns.forEach(b=>{const x=document.createElement('button');x.textContent=b.t;if(b.p)x.className='p';x.onclick=()=>{o.remove();b.f&&b.f()};o.querySelector('.row').append(x)});document.body.append(o)}
+async function boot(){
+ try{const c=await auth.signInAnonymously();uid=c.user.uid}catch(e){app.innerHTML='<div class="card vc">Gagal terhubung: '+(e.code||e.message)+'. Periksa firebaseConfig, aktifkan Anonymous Auth, dan daftarkan domain di Authentication > Settings > Authorized domains.</div>';return}
+ db.doc('settings/main').onSnapshot(s=>{if(s.exists)set={...set,...s.data()}});
+ db.collection('questions').onSnapshot(s=>{Q=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0))});
+ exam()}
+function exam(){
+ if(ses)return renderQ();const old=ls.g();
+ app.innerHTML=`<div class="card"><h2>Ujian Online</h2><p class="mut">Selama ujian layar akan penuh. Berpindah tab/aplikasi, keluar layar penuh, copy-paste, dan klik kanan tercatat sebagai pelanggaran dan dilaporkan ke guru.</p>
+ <label>Nama lengkap</label><input id="nm"><label>NIS / NISN</label><input id="ns" inputmode="numeric"><label>Kelas</label><input id="kl" placeholder="contoh: X-1">
+ <label>Token ujian</label><input id="tk" autocomplete="off"><p id="er" class="vc"></p>
+ <div class="row"><button class="p" id="go">Mulai Ujian</button>${old&&!old.done?'<button id="rs">Lanjutkan ujian sebelumnya</button>':''}</div></div>`;
+ $('#go').onclick=startExam;if($('#rs'))$('#rs').onclick=()=>{ses=old;if(Date.now()>old.start+old.dur*60000)return submit(true);begin()}}
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function startExam(){
+ const v=i=>$(i).value.trim(),er=m=>$('#er').textContent=m;
+ if(!v('#nm')||!v('#ns')||!v('#kl'))return er('Lengkapi nama, NIS, dan kelas.');
+ if(!set.active)return er('Ujian belum dibuka oleh guru.');
+ if(set.token&&v('#tk').toUpperCase()!==String(set.token).toUpperCase())return er('Token salah.');
+ if(!Q.length)return er('Belum ada soal.');
+ const id=uid+'_'+Date.now().toString(36),ord=(set.shuffle?shuf(Q):Q).map(q=>q.id);
+ ses={id,name:v('#nm'),nis:v('#ns'),kelas:v('#kl'),start:Date.now(),dur:set.duration,ord,ans:{},flag:{},cur:0,viol:[],max:set.maxViol,done:false};ls.s(ses);
+ W(()=>db.doc('results/'+id).set({name:ses.name,nis:ses.nis,kelas:ses.kelas,status:'mengerjakan',start:ses.start,total:ord.length,answered:0,vc:0,viol:[],score:null}));
+ begin()}
+function begin(){try{document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}clearInterval(timer);timer=setInterval(tick,1000);renderQ()}
+function tick(){if(!ses)return;const r=ses.start+ses.dur*60000-Date.now(),e=$('#tm');if(r<=0){clearInterval(timer);return submit(true)}
+ if(e)e.textContent='⏱ '+Math.floor(r/60000)+':'+String(Math.floor(r/1000)%60).padStart(2,'0')}
+function renderQ(){
+ const qs=ses.ord.map(id=>Q.find(q=>q.id===id)).filter(Boolean),q=qs[ses.cur],n=qs.length;if(!q)return submit(false);
+ app.innerHTML=`<div class="bar"><span>Soal ${ses.cur+1}/${n}</span><span class="tm" id="tm"></span><span class="vc">Pelanggaran ${ses.viol.length}/${ses.max}</span></div>
+ <div class="card"><p style="white-space:pre-wrap;font-size:16px;margin-top:0">${esc(q.q)}</p>${q.opts.map((o,i)=>o?`<button class="opt ${ses.ans[q.id]===i?'on':''}" data-i="${i}">${'ABCDE'[i]}. ${esc(o)}</button>`:'').join('')}
+ <div class="row sp" style="margin-top:10px"><button id="pv" ${ses.cur?'':'disabled'}>← Sebelumnya</button><button id="fl">${ses.flag[q.id]?'✓ Ragu-ragu':'Tandai ragu-ragu'}</button><button id="nx" class="p" ${ses.cur<n-1?'':'disabled'}>Berikutnya →</button></div></div>
+ <div class="card"><h3>Navigasi soal</h3><div class="grid">${qs.map((x,i)=>`<button data-n="${i}" class="${i===ses.cur?'cur ':''}${ses.flag[x.id]?'flag':ses.ans[x.id]!=null?'done':''}">${i+1}</button>`).join('')}</div>
+ <p class="mut">Biru = terjawab · Kuning = ragu-ragu</p><button class="p" id="fin" style="width:100%">Selesai &amp; Kumpulkan</button></div>`;
+ app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{ses.ans[q.id]=+b.dataset.i;ls.s(ses);const c=Object.keys(ses.ans).length,s=ses;W(()=>db.doc('results/'+s.id).update({answered:c,answers:s.ans}));renderQ()});
+ app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{ses.cur=+b.dataset.n;ls.s(ses);renderQ()});
+ $('#pv').onclick=()=>{ses.cur--;renderQ()};$('#nx').onclick=()=>{ses.cur++;renderQ()};$('#fl').onclick=()=>{ses.flag[q.id]=!ses.flag[q.id];ls.s(ses);renderQ()};
+ $('#fin').onclick=()=>{const un=n-Object.keys(ses.ans).length;modal(un?`Masih ada <b>${un}</b> soal belum dijawab. Yakin kumpulkan?`:'Yakin kumpulkan jawaban? Tidak bisa diubah lagi.',[{t:'Kembali'},{t:'Ya, kumpulkan',p:1,f:()=>submit(false)}])};tick()}
+function submit(auto){
+ if(!ses||ses.done)return;ses.done=true;clearInterval(timer);const s=ses;
+ const qs=s.ord.map(id=>Q.find(q=>q.id===id)).filter(Boolean),total=s.ord.length;let ok=0;qs.forEach(q=>{if(s.ans[q.id]===q.ans)ok++});
+ const score=total?Math.round(ok/total*1000)/10:0;
+ W(()=>db.doc('results/'+s.id).update({status:'selesai',score,correct:ok,total,answers:s.ans,finish:Date.now(),auto:!!auto,viol:s.viol,vc:s.viol.length,answered:Object.keys(s.ans).length}));
+ ls.d();try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}ses=null;
+ app.innerHTML=`<div class="card" style="text-align:center"><h2>✅ Ujian selesai</h2><p>Terima kasih, <b>${esc(s.name)}</b>. Jawabanmu sudah tersimpan dan dikirim ke guru.${auto?'<br><span class="vc">Dikumpulkan otomatis (waktu habis atau pelanggaran melebihi batas).</span>':''}</p><button onclick="exam()">Kembali ke awal</button></div>`}
+function viol(type){
+ if(!ses||ses.done)return;if(ses._t&&Date.now()-ses._t<1500)return;ses._t=Date.now();
+ ses.viol.push({t:Date.now(),type});ls.s(ses);const s=ses;W(()=>db.doc('results/'+s.id).update({viol:s.viol,vc:s.viol.length}));
+ if(s.max-s.viol.length<=0)return submit(true);renderQ();
+ modal(`<b class="vc">⚠ Pelanggaran terdeteksi</b><br>${esc(type)}.<br>Pelanggaran ${s.viol.length} dari ${s.max}. Jika mencapai batas, ujian dikumpulkan otomatis dan guru melihat catatannya.`,[{t:'Saya mengerti',p:1,f:()=>{try{document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}}])}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)viol('Berpindah tab / aplikasi')});
+document.addEventListener('fullscreenchange',()=>{if(ses&&!document.fullscreenElement)viol('Keluar dari layar penuh')});
+['copy','paste','cut'].forEach(e=>document.addEventListener(e,ev=>{if(ses){ev.preventDefault();viol('Mencoba copy / paste')}}));
+document.addEventListener('contextmenu',ev=>{if(ses){ev.preventDefault();viol('Klik kanan')}});
+document.addEventListener('keydown',ev=>{if(ses&&(ev.key==='F12'||(ev.ctrlKey&&['u','s','p'].includes(ev.key.toLowerCase())))){ev.preventDefault();viol('Memakai pintasan terlarang')}});
+boot();
+</script></body></html>
